@@ -36,7 +36,7 @@ Tanpa menjalankan apa pun di laptop, peserta bisa memakai server dev **https://t
 push ke `main`.
 
 ```
-Android / browser --HTTPS--> Cloudflare (proxied, zona jvm.my.id) --> nginx --> container katalog-kursus-api :8082
+Android / browser --HTTPS--> Cloudflare (proxied, zona jvm.my.id) --> nginx --> container katalog-kursus-api 127.0.0.1:8082
 ```
 
 - DNS: A record `training.jvm.my.id` → server dev, Proxied (awan oranye).
@@ -154,7 +154,7 @@ Satu workflow **CI/CD** (`.github/workflows/ci.yml`) dengan dua job:
 |---|---|---|
 | Build & Test | setiap push & pull request ke `main` | `./gradlew build` (kompilasi + unit test) |
 | Docker | setelah Build & Test lolos, hanya push ke `main` atau dijalankan manual | image multi-arsitektur (`linux/amd64`, `linux/arm64`) ke Docker Hub [`hendisantika/android-kotlin-training-api`](https://hub.docker.com/r/hendisantika/android-kotlin-training-api) dengan tag **nomor run GitHub Actions** (mis. `:12`) dan `:latest` |
-| Deploy | setelah Docker | SSH ke server dev, `docker pull` image dengan tag run tersebut, ganti container `katalog-kursus-api` (port 8082), lalu cek `/health` |
+| Deploy | setelah Docker | SSH ke server dev, `docker pull` image dengan tag run tersebut, ganti container `katalog-kursus-api` (hanya `127.0.0.1:8082`, publik lewat https://training.jvm.my.id/), lalu cek `/health` |
 
 - Job Docker butuh secret repository `DOCKERHUB_TOKEN` (personal access token Docker Hub milik
   `hendisantika`, akses Read & Write). Pull request (termasuk dari fork & Dependabot) tidak pernah push image.

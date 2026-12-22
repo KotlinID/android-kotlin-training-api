@@ -5,7 +5,8 @@ name: CI/CD
 #   2. Docker        — setelah test lolos, hanya push ke main / dijalankan manual:
 #                      image multi-arch ke Docker Hub hendisantika/android-kotlin-training-api
 #                      dengan tag <run_number> (mis. :12) dan :latest.
-#   3. Deploy        — setelah image terbit: pull & ganti container katalog-kursus-api di server dev (port 8082).
+#   3. Deploy        — setelah image terbit: pull & ganti container katalog-kursus-api (127.0.0.1:8082) di server dev,
+#                      dilayani publik lewat nginx + Cloudflare di https://training.jvm.my.id/.
 # Secret: DOCKERHUB_TOKEN; SSH_DEV, SSH_DEV_USERNAME, PORT, SSH_DEV_KEY (deploy dilewati bila belum diisi).
 
 on:
@@ -154,13 +155,13 @@ jobs:
           docker pull -q "$IMAGE:$TAG"
           docker rm -f katalog-kursus-api >/dev/null 2>&1 || true
           docker run -d --name katalog-kursus-api --restart unless-stopped \
-            -p 8082:8080 --memory 512m --env-file ~/katalog-kursus-api/.env "$IMAGE:$TAG"
+            -p 127.0.0.1:8082:8080 --memory 512m --env-file ~/katalog-kursus-api/.env "$IMAGE:$TAG"
           for i in $(seq 1 30); do curl -fs localhost:8082/health && exit 0; sleep 2; done
           docker logs --tail 50 katalog-kursus-api; exit 1
           SKRIP
           docker_prune='docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}" >/dev/null'
           ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "$docker_prune" || true
-          echo "Deploy \`$IMAGE:$TAG\` ke server dev (port 8082) berhasil." >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploy \`$IMAGE:$TAG\` ke server dev berhasil: https://training.jvm.my.id/" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Hapus SSH key
         if: always()
