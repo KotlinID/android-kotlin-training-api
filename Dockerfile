@@ -25,6 +25,8 @@ ENTRYPOINT ["./bin/android-kotlin-training-api"]
 # jadi di dalam Docker tidak ada unduhan dependency sama sekali.
 FROM runtime-dasar AS prebuilt
 COPY build/install/android-kotlin-training-api ./
+# Artifact GitHub Actions tidak menyimpan permission file: pulihkan bit executable skrip start.
+RUN chmod 755 bin/android-kotlin-training-api
 USER api
 
 # Bawaan untuk `docker build .` (laptop): kompilasi di stage build di atas.
