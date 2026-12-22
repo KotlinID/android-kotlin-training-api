@@ -2,7 +2,9 @@
 #   docker build -t katalog-kursus-api .
 #   docker run --rm -p 8080:8080 -e JWT_SECRET=ganti-dengan-rahasia-panjang katalog-kursus-api
 
-FROM eclipse-temurin:25-jdk AS build
+# Stage build selalu jalan di arsitektur mesin pembangun ($BUILDPLATFORM), tanpa emulasi:
+# hasil installDist berupa bytecode JVM yang sama untuk amd64 maupun arm64.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 # Wrapper & konfigurasi dulu agar layer dependency bisa di-cache.
 COPY gradlew settings.gradle.kts build.gradle.kts ./
@@ -11,6 +13,7 @@ RUN ./gradlew --no-daemon dependencies > /dev/null
 COPY src ./src
 RUN ./gradlew --no-daemon installDist -x test
 
+# Stage runtime dibuat per arsitektur target (linux/amd64, linux/arm64).
 FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 api
 WORKDIR /app
