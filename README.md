@@ -12,18 +12,37 @@ refresh token, dan log di sisi server.
 | | |
 |---|---|
 | Stack | Kotlin 2.5, Ktor 3.6 (Netty), kotlinx.serialization, JWT HS256 (`ktor-server-auth-jwt`), Logback |
+| Database | **MySQL 26.10** lewat Exposed 1.6 (DSL SQL), HikariCP, migrasi Flyway; test memakai Testcontainers |
 | JDK | 25 |
-| Penyimpanan | Di memori — semua sesi & pendaftaran hilang saat server dimatikan |
+| Penyimpanan | Pengguna, artikel, kursus, pendaftaran, refresh token & token yang dicabut — tetap ada setelah restart/deploy |
 | Akun latihan | `peserta@contoh.id` / `rahasia123` |
 
 ## Menjalankan
 
+Butuh JDK 25 dan Docker (untuk MySQL & test).
+
 ```bash
 git clone https://github.com/KotlinID/android-kotlin-training-api.git
 cd android-kotlin-training-api
-./gradlew run            # http://localhost:8080
-./gradlew test           # unit test (testApplication)
+docker compose up -d mysql   # MySQL 26.10 di localhost:3306 (user/password: katalog/katalog)
+./gradlew run                # http://localhost:8080 — Flyway membuat tabel & data awal saat start
+./gradlew test               # 26 test, MySQL di container sementara (Testcontainers)
 ```
+
+Port 3306 sudah dipakai MySQL lain di laptop? `MYSQL_PORT=3307 docker compose up -d mysql` lalu
+`DB_URL=jdbc:mysql://localhost:3307/katalog_kursus ./gradlew run`. Semuanya sekaligus dalam Docker:
+`docker compose up -d --build` (API di `http://localhost:8080`).
+
+Isi database bisa dilihat langsung, mis. pendaftaran yang baru dikirim dari aplikasi:
+
+```bash
+docker compose exec mysql mysql -ukatalog -pkatalog katalog_kursus -e "SELECT * FROM pendaftaran"
+```
+
+Skema & data awal ada di [`src/main/resources/db/migration`](src/main/resources/db/migration)
+(`V1__skema.sql`, `V2__data_awal.sql`). Untuk mengubah skema, tambahkan file baru `V3__....sql` —
+jangan ubah file yang sudah pernah dijalankan. `docker compose down -v` menghapus data; saat server
+start lagi, Flyway mengisi ulang data awal.
 
 Cek dari browser atau terminal: `curl http://localhost:8080/` menampilkan info API dan daftar endpoint.
 Setiap request tercatat di terminal, mis. `200 OK: GET /artikel?page=1&size=10 (605 ms)`
@@ -53,11 +72,8 @@ Android / browser --HTTPS--> Cloudflare (proxied, zona jvm.my.id) --> nginx --> 
 Karena lewat HTTPS, aplikasi tidak butuh izin cleartext:
 `./gradlew installDevDebug -Pkatalog.mockApi=false -Pkatalog.baseUrl=https://training.jvm.my.id/`.
 
-Atau dengan Docker:
-
-```bash
-docker run --rm -p 8080:8080 hendisantika/android-kotlin-training-api:latest
-```
+Image siap pakai ada di Docker Hub `hendisantika/android-kotlin-training-api` (butuh MySQL, lihat
+`compose.yaml` atau `deploy/deploy.sh`).
 
 ### Konfigurasi (environment variable)
 
@@ -68,6 +84,8 @@ docker run --rm -p 8080:8080 hendisantika/android-kotlin-training-api:latest
 | `ACCESS_TTL_DETIK` | `120` | Masa berlaku access token; sengaja pendek agar refresh token otomatis terlihat |
 | `LATENSI_MS` | `600` | Jeda buatan per request agar skeleton/loading di aplikasi terlihat; `0` = tanpa jeda |
 | `TIMEOUT_DETIK` | `25` | Lama respons simulasi `q=timeout` (lebih lama dari `readTimeout` OkHttp 20 detik) |
+| `DB_URL` | `jdbc:mysql://localhost:3306/katalog_kursus` | JDBC URL MySQL |
+| `DB_USER` / `DB_PASSWORD` | `katalog` / `katalog` | Akun MySQL (sama dengan `compose.yaml`) |
 
 Contoh: `ACCESS_TTL_DETIK=30 LATENSI_MS=0 ./gradlew run`.
 
@@ -99,7 +117,7 @@ Cleartext (HTTP) ke `10.0.2.2`/`localhost` sudah diizinkan khusus flavor `dev` l
 | Method | Path | Auth | Respons |
 |---|---|---|---|
 | GET | `/` | – | Info API & daftar endpoint |
-| GET | `/health` | – | `{"status":"UP"}` |
+| GET | `/health` | – | `{"status":"UP","database":"UP"}`; 503 `DOWN` bila MySQL tidak terjangkau |
 | POST | `/auth/login` | – | `{access_token, refresh_token, token_type, expires_in}`; 401 `KREDENSIAL_SALAH`; 422 per field |
 | POST | `/auth/refresh` | – | Token baru; refresh token sekali pakai (rotasi); 401 `REFRESH_TIDAK_VALID` |
 | POST | `/auth/logout` | Bearer | 204; access token & refresh token sesi dicabut |
@@ -138,41 +156,40 @@ Studio): token dari login otomatis dipakai request berikutnya.
 src/main/kotlin/id/my/jvm/katalogkursus/api/
 ├── Application.kt        // main() & Application.module()
 ├── AppConfig.kt          // konfigurasi dari environment variable
-├── auth/TokenService.kt  // JWT, refresh token (rotasi), pencabutan saat logout
-├── data/                 // DataPengguna, DataArtikel, DataKursus (di memori)
+├── auth/                 // TokenService (JWT, refresh token berotasi, pencabutan), Password (PBKDF2)
+├── data/                 // Db (Hikari + Flyway + Exposed), Tabel, *Repository
 ├── model/                // DTO request/response, ErrorDto, ApiException
 ├── plugins/              // Serialization, Monitoring (log), StatusPages, Security (JWT), Latensi
 └── routes/               // InfoRoutes, AuthRoutes, ArtikelRoutes, KursusRoutes
-src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest (testApplication + jam yang bisa dimajukan)
+src/main/resources/db/migration/   // V1__skema.sql, V2__data_awal.sql (Flyway)
+src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest, PersistensiTest (testApplication + MySQL Testcontainers)
+compose.yaml              // MySQL (+ API) untuk laptop
+deploy/deploy.sh          // deploy MySQL + API di server dev (dipanggil job Deploy)
 ```
 
 ## Docker & CI/CD
 
-Satu workflow **CI/CD** (`.github/workflows/ci.yml`) dengan dua job:
+Satu workflow **CI/CD** (`.github/workflows/ci.yml`) dengan tiga job:
 
 | Job | Kapan | Isi |
 |---|---|---|
 | Build & Test | setiap push & pull request ke `main` | `./gradlew build` (kompilasi + unit test) |
 | Docker | setelah Build & Test lolos, hanya push ke `main` atau dijalankan manual | image multi-arsitektur (`linux/amd64`, `linux/arm64`) ke Docker Hub [`hendisantika/android-kotlin-training-api`](https://hub.docker.com/r/hendisantika/android-kotlin-training-api) dengan tag **nomor run GitHub Actions** (mis. `:12`) dan `:latest` |
-| Deploy | setelah Docker | SSH ke server dev, `docker pull` image dengan tag run tersebut, ganti container `katalog-kursus-api` (hanya `127.0.0.1:8082`, publik lewat https://training.jvm.my.id/), lalu cek `/health` |
+| Deploy | setelah Docker | SSH ke server dev, jalankan [`deploy/deploy.sh`](deploy/deploy.sh): pastikan container `katalog-mysql` (MySQL 26.10, volume `katalog-mysql-data`, tanpa port publik) jalan, lalu ganti container `katalog-kursus-api` (hanya `127.0.0.1:8082`, publik lewat https://training.jvm.my.id/) dan tunggu `/health` |
 
 - Job Docker butuh secret repository `DOCKERHUB_TOKEN` (personal access token Docker Hub milik
   `hendisantika`, akses Read & Write). Pull request (termasuk dari fork & Dependabot) tidak pernah push image.
 - Job Deploy butuh secret `SSH_DEV` (host), `SSH_DEV_USERNAME`, `PORT` (SSH, `22`), dan `SSH_DEV_KEY`
   (private key yang public key-nya ada di `~/.ssh/authorized_keys` user deploy). Bila salah satunya kosong,
-  deploy dilewati dengan peringatan. `JWT_SECRET` dibuat acak sekali di server (`~/katalog-kursus-api/.env`)
-  dan tidak pernah lewat GitHub.
+  deploy dilewati dengan peringatan. `JWT_SECRET` dan password MySQL dibuat acak sekali di server
+  (`~/katalog-kursus-api/.env` & `mysql.env`, mode 600) dan tidak pernah lewat GitHub.
 - Stage Gradle di `Dockerfile` jalan native di platform runner (`--platform=$BUILDPLATFORM`); hanya stage
   runtime yang dibuat per arsitektur, jadi build multi-arch tidak mengompilasi Kotlin lewat emulasi QEMU.
 - **Dependabot** (`.github/dependabot.yml`): cek pembaruan Gradle, GitHub Actions, dan base image Docker
   setiap hari pukul **05.00 WIB** (Asia/Jakarta).
 
-```bash
-docker build -t katalog-kursus-api .
-docker run --rm -p 8080:8080 -e JWT_SECRET=ganti-dengan-rahasia-panjang katalog-kursus-api
-```
 
-> Server ini untuk latihan: password disimpan polos, data di memori, dan tanpa rate limiting.
+> Server ini untuk latihan: satu akun bersama, tanpa pendaftaran pengguna, dan semua data artikel/kursus fiktif.
 > Jangan dipakai untuk data sungguhan.
 
 ## Lisensi

@@ -5,7 +5,7 @@ name: CI/CD
 #   2. Docker        — setelah test lolos, hanya push ke main / dijalankan manual:
 #                      image multi-arch ke Docker Hub hendisantika/android-kotlin-training-api
 #                      dengan tag <run_number> (mis. :12) dan :latest.
-#   3. Deploy        — setelah image terbit: pull & ganti container katalog-kursus-api (127.0.0.1:8082) di server dev,
+#   3. Deploy        — setelah image terbit: deploy/deploy.sh di server dev (MySQL + API 127.0.0.1:8082),
 #                      dilayani publik lewat nginx + Cloudflare di https://training.jvm.my.id/.
 # Secret: DOCKERHUB_TOKEN; SSH_DEV, SSH_DEV_USERNAME, PORT, SSH_DEV_KEY (deploy dilewati bila belum diisi).
 
@@ -144,23 +144,15 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-      # Container katalog-kursus-api: port 8082, JWT_SECRET dari ~/katalog-kursus-api/.env di server.
-      - name: Pull image & ganti container
+      - name: Checkout
+        if: steps.cek.outputs.siap == 'true'
+        uses: actions/checkout@v7
+
+      # deploy/deploy.sh: MySQL (katalog-mysql, volume) + container katalog-kursus-api di network "katalog".
+      - name: Deploy API & MySQL
         if: steps.cek.outputs.siap == 'true'
         run: |
-          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" TAG="$TAG" IMAGE="$IMAGE" bash -s <<'SKRIP'
-          set -euo pipefail
-          mkdir -p ~/katalog-kursus-api
-          [ -f ~/katalog-kursus-api/.env ] || (umask 077; printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > ~/katalog-kursus-api/.env)
-          docker pull -q "$IMAGE:$TAG"
-          docker rm -f katalog-kursus-api >/dev/null 2>&1 || true
-          docker run -d --name katalog-kursus-api --restart unless-stopped \
-            -p 127.0.0.1:8082:8080 --memory 512m --env-file ~/katalog-kursus-api/.env "$IMAGE:$TAG"
-          for i in $(seq 1 30); do curl -fs localhost:8082/health && exit 0; sleep 2; done
-          docker logs --tail 50 katalog-kursus-api; exit 1
-          SKRIP
-          docker_prune='docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}" >/dev/null'
-          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "$docker_prune" || true
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "bash -s -- $IMAGE:$TAG" < deploy/deploy.sh
           echo "Deploy \`$IMAGE:$TAG\` ke server dev berhasil: https://training.jvm.my.id/" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Hapus SSH key

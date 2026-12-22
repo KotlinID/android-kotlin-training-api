@@ -1,0 +1,45 @@
+# Menjalankan backend + MySQL di laptop.
+#
+#   docker compose up -d mysql      # hanya MySQL, lalu ./gradlew run (DB_* bawaan sudah cocok)
+#   docker compose up -d --build    # MySQL + API (http://localhost:8080)
+#   docker compose down             # berhenti; data tetap di volume "mysql-data"
+#   docker compose down -v          # berhenti & hapus data (Flyway mengisi ulang data awal saat start)
+#
+# Password di sini hanya untuk laptop. Server dev memakai password acak di ~/katalog-kursus-api/.env.
+
+services:
+  mysql:
+    image: mysql:26.10
+    environment:
+      MYSQL_DATABASE: katalog_kursus
+      MYSQL_USER: katalog
+      MYSQL_PASSWORD: katalog
+      MYSQL_ROOT_PASSWORD: root-latihan
+      TZ: UTC
+    ports:
+      # Port 3306 di laptop sudah dipakai? MYSQL_PORT=3307 docker compose up -d mysql, lalu
+      # DB_URL=jdbc:mysql://localhost:3307/katalog_kursus ./gradlew run
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ukatalog", "-pkatalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/katalog_kursus
+      DB_USER: katalog
+      DB_PASSWORD: katalog
+      LATENSI_MS: "600"
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql-data:
