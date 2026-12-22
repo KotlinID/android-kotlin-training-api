@@ -1,8 +1,11 @@
 package id.my.jvm.katalogkursus.api
 
+import id.my.jvm.katalogkursus.api.auth.TokenService
 import id.my.jvm.katalogkursus.api.plugins.configureMonitoring
+import id.my.jvm.katalogkursus.api.plugins.configureSecurity
 import id.my.jvm.katalogkursus.api.plugins.configureSerialization
 import id.my.jvm.katalogkursus.api.plugins.configureStatusPages
+import id.my.jvm.katalogkursus.api.routes.authRoutes
 import id.my.jvm.katalogkursus.api.routes.infoRoutes
 import io.ktor.server.application.Application
 import io.ktor.server.engine.embeddedServer
@@ -21,11 +24,16 @@ fun main() {
 }
 
 /** Dipisah dari [main] agar test bisa memasang aplikasi yang sama dengan konfigurasi berbeda. */
-fun Application.module(config: AppConfig = AppConfig()) {
+fun Application.module(
+    config: AppConfig = AppConfig(),
+    tokenService: TokenService = TokenService(config),
+) {
     configureSerialization()
     configureMonitoring()
     configureStatusPages()
+    configureSecurity(tokenService)
     routing {
         infoRoutes(config)
+        authRoutes(tokenService)
     }
 }
