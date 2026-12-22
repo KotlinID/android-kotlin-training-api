@@ -1,7 +1,6 @@
 # Android Kotlin Training — Katalog Kursus API
 
-[![CI](https://github.com/KotlinID/android-kotlin-training-api/actions/workflows/ci.yml/badge.svg)](https://github.com/KotlinID/android-kotlin-training-api/actions/workflows/ci.yml)
-[![Docker](https://github.com/KotlinID/android-kotlin-training-api/actions/workflows/docker.yml/badge.svg)](https://github.com/KotlinID/android-kotlin-training-api/actions/workflows/docker.yml)
+[![CI/CD](https://github.com/KotlinID/android-kotlin-training-api/actions/workflows/ci.yml/badge.svg)](https://github.com/KotlinID/android-kotlin-training-api/actions/workflows/ci.yml)
 [![Docker Hub](https://img.shields.io/docker/v/hendisantika/android-kotlin-training-api?sort=semver&label=docker%20hub)](https://hub.docker.com/r/hendisantika/android-kotlin-training-api)
 
 Backend REST API latihan untuk **Sesi 3 — Networking & REST API** pada
@@ -125,12 +124,17 @@ src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest (testApplication 
 
 ## Docker & CI/CD
 
-- **CI** (`.github/workflows/ci.yml`): build & test setiap push/PR ke `main`.
-- **Docker** (`.github/workflows/docker.yml`): setiap push ke `main` menjalankan test, lalu membangun image
-  multi-arsitektur (`linux/amd64`, `linux/arm64`) dan mendorongnya ke Docker Hub
-  [`hendisantika/android-kotlin-training-api`](https://hub.docker.com/r/hendisantika/android-kotlin-training-api)
-  dengan tag **nomor run GitHub Actions** (mis. `:12`) dan `:latest`.
-  Butuh secret repository `DOCKERHUB_TOKEN` (personal access token Docker Hub, akses Read & Write).
+Satu workflow **CI/CD** (`.github/workflows/ci.yml`) dengan dua job:
+
+| Job | Kapan | Isi |
+|---|---|---|
+| Build & Test | setiap push & pull request ke `main` | `./gradlew build` (kompilasi + unit test) |
+| Docker | setelah Build & Test lolos, hanya push ke `main` atau dijalankan manual | image multi-arsitektur (`linux/amd64`, `linux/arm64`) ke Docker Hub [`hendisantika/android-kotlin-training-api`](https://hub.docker.com/r/hendisantika/android-kotlin-training-api) dengan tag **nomor run GitHub Actions** (mis. `:12`) dan `:latest` |
+
+- Job Docker butuh secret repository `DOCKERHUB_TOKEN` (personal access token Docker Hub milik
+  `hendisantika`, akses Read & Write). Pull request (termasuk dari fork & Dependabot) tidak pernah push image.
+- Stage Gradle di `Dockerfile` jalan native di platform runner (`--platform=$BUILDPLATFORM`); hanya stage
+  runtime yang dibuat per arsitektur, jadi build multi-arch tidak mengompilasi Kotlin lewat emulasi QEMU.
 - **Dependabot** (`.github/dependabot.yml`): cek pembaruan Gradle, GitHub Actions, dan base image Docker
   setiap hari pukul **05.00 WIB** (Asia/Jakarta).
 
