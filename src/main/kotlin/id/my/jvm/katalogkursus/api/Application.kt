@@ -1,12 +1,15 @@
 package id.my.jvm.katalogkursus.api
 
 import id.my.jvm.katalogkursus.api.auth.TokenService
+import id.my.jvm.katalogkursus.api.plugins.configureLatensi
 import id.my.jvm.katalogkursus.api.plugins.configureMonitoring
 import id.my.jvm.katalogkursus.api.plugins.configureSecurity
 import id.my.jvm.katalogkursus.api.plugins.configureSerialization
 import id.my.jvm.katalogkursus.api.plugins.configureStatusPages
+import id.my.jvm.katalogkursus.api.routes.artikelRoutes
 import id.my.jvm.katalogkursus.api.routes.authRoutes
 import id.my.jvm.katalogkursus.api.routes.infoRoutes
+import id.my.jvm.katalogkursus.api.routes.kursusRoutes
 import io.ktor.server.application.Application
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -32,8 +35,11 @@ fun Application.module(
     configureMonitoring()
     configureStatusPages()
     configureSecurity(tokenService)
+    configureLatensi(config.latensiMs)
     routing {
         infoRoutes(config)
         authRoutes(tokenService)
+        artikelRoutes(config)
+        kursusRoutes()
     }
 }
