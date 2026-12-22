@@ -5,7 +5,8 @@ name: CI/CD
 #   2. Docker        — setelah test lolos, hanya push ke main / dijalankan manual:
 #                      image multi-arch ke Docker Hub hendisantika/android-kotlin-training-api
 #                      dengan tag <run_number> (mis. :12) dan :latest.
-# Butuh secret repository DOCKERHUB_TOKEN (personal access token Docker Hub, Read & Write).
+#   3. Deploy        — setelah image terbit: pull & ganti container katalog-kursus-api di server dev (port 8082).
+# Secret: DOCKERHUB_TOKEN; SSH_DEV, SSH_DEV_USERNAME, PORT, SSH_DEV_KEY (deploy dilewati bila belum diisi).
 
 on:
   push:
@@ -111,3 +112,56 @@ jobs:
             echo "docker pull ${IMAGE}:${{ github.run_number }}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy ke server dev
+    needs: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_DEV }}
+      SSH_USER: ${{ secrets.SSH_DEV_USERNAME }}
+      SSH_PORT: ${{ secrets.PORT }}
+      SSH_KEY: ${{ secrets.SSH_DEV_KEY }}
+      TAG: ${{ github.run_number }}
+    steps:
+      - name: Cek secret SSH
+        id: cek
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ]; then
+            echo "::warning::Deploy dilewati: isi secret SSH_DEV, SSH_DEV_USERNAME, PORT, SSH_DEV_KEY."
+            echo "siap=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "siap=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Siapkan SSH key
+        if: steps.cek.outputs.siap == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # Container katalog-kursus-api: port 8082, JWT_SECRET dari ~/katalog-kursus-api/.env di server.
+      - name: Pull image & ganti container
+        if: steps.cek.outputs.siap == 'true'
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" TAG="$TAG" IMAGE="$IMAGE" bash -s <<'SKRIP'
+          set -euo pipefail
+          mkdir -p ~/katalog-kursus-api
+          [ -f ~/katalog-kursus-api/.env ] || (umask 077; printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > ~/katalog-kursus-api/.env)
+          docker pull -q "$IMAGE:$TAG"
+          docker rm -f katalog-kursus-api >/dev/null 2>&1 || true
+          docker run -d --name katalog-kursus-api --restart unless-stopped \
+            -p 8082:8080 --memory 512m --env-file ~/katalog-kursus-api/.env "$IMAGE:$TAG"
+          for i in $(seq 1 30); do curl -fs localhost:8082/health && exit 0; sleep 2; done
+          docker logs --tail 50 katalog-kursus-api; exit 1
+          SKRIP
+          docker_prune='docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}" >/dev/null'
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "$docker_prune" || true
+          echo "Deploy \`$IMAGE:$TAG\` ke server dev (port 8082) berhasil." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hapus SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

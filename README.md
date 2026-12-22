@@ -29,6 +29,12 @@ Cek dari browser atau terminal: `curl http://localhost:8080/` menampilkan info A
 Setiap request tercatat di terminal, mis. `200 OK: GET /artikel?page=1&size=10 (605 ms)`
 (header `Authorization` dan body tidak dicatat).
 
+### Server dev (sudah jalan)
+
+Tanpa menjalankan apa pun di laptop, peserta bisa memakai server dev:
+`http://149.41.201.203:8082/` (mis. `curl http://149.41.201.203:8082/health`).
+Server ini di-deploy otomatis oleh workflow CI/CD setiap ada push ke `main`.
+
 Atau dengan Docker:
 
 ```bash
@@ -130,9 +136,14 @@ Satu workflow **CI/CD** (`.github/workflows/ci.yml`) dengan dua job:
 |---|---|---|
 | Build & Test | setiap push & pull request ke `main` | `./gradlew build` (kompilasi + unit test) |
 | Docker | setelah Build & Test lolos, hanya push ke `main` atau dijalankan manual | image multi-arsitektur (`linux/amd64`, `linux/arm64`) ke Docker Hub [`hendisantika/android-kotlin-training-api`](https://hub.docker.com/r/hendisantika/android-kotlin-training-api) dengan tag **nomor run GitHub Actions** (mis. `:12`) dan `:latest` |
+| Deploy | setelah Docker | SSH ke server dev, `docker pull` image dengan tag run tersebut, ganti container `katalog-kursus-api` (port 8082), lalu cek `/health` |
 
 - Job Docker butuh secret repository `DOCKERHUB_TOKEN` (personal access token Docker Hub milik
   `hendisantika`, akses Read & Write). Pull request (termasuk dari fork & Dependabot) tidak pernah push image.
+- Job Deploy butuh secret `SSH_DEV` (host), `SSH_DEV_USERNAME`, `PORT` (SSH, `22`), dan `SSH_DEV_KEY`
+  (private key yang public key-nya ada di `~/.ssh/authorized_keys` user deploy). Bila salah satunya kosong,
+  deploy dilewati dengan peringatan. `JWT_SECRET` dibuat acak sekali di server (`~/katalog-kursus-api/.env`)
+  dan tidak pernah lewat GitHub.
 - Stage Gradle di `Dockerfile` jalan native di platform runner (`--platform=$BUILDPLATFORM`); hanya stage
   runtime yang dibuat per arsitektur, jadi build multi-arch tidak mengompilasi Kotlin lewat emulasi QEMU.
 - **Dependabot** (`.github/dependabot.yml`): cek pembaruan Gradle, GitHub Actions, dan base image Docker
