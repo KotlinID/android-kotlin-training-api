@@ -26,7 +26,7 @@ git clone https://github.com/KotlinID/android-kotlin-training-api.git
 cd android-kotlin-training-api
 docker compose up -d mysql   # MySQL 26.10 di localhost:3306 (user/password: katalog/katalog)
 ./gradlew run                # http://localhost:8080 — Flyway membuat tabel & data awal saat start
-./gradlew test               # 26 test, MySQL di container sementara (Testcontainers)
+./gradlew test               # 28 test, MySQL di container sementara (Testcontainers)
 ```
 
 Port 3306 sudah dipakai MySQL lain di laptop? `MYSQL_PORT=3307 docker compose up -d mysql` lalu
@@ -48,6 +48,21 @@ dijalankan. `docker compose down -v` menghapus data; saat server
 start lagi, Flyway mengisi ulang data awal.
 
 Cek dari browser atau terminal: `curl http://localhost:8080/` menampilkan info API dan daftar endpoint.
+
+### Swagger UI
+
+Coba semua endpoint dari browser: **http://localhost:8080/swagger** (server dev:
+**https://training.jvm.my.id/swagger**). Ini padanan *springdoc-openapi* di Spring Boot: plugin
+`ktor-server-swagger` melayani Swagger UI dari spesifikasi OpenAPI
+[`src/main/resources/openapi/documentation.yaml`](src/main/resources/openapi/documentation.yaml).
+
+1. **POST /auth/login** → *Try it out* → *Execute* (akun latihan sudah terisi sebagai contoh).
+2. Salin `access_token` dari respons, klik **Authorize**, tempel (tanpa kata `Bearer`).
+3. Endpoint bergembok (`/profil`, `/artikel`, `/auth/logout`) kini bisa dicoba. Setelah 2 menit token
+   kedaluwarsa → 401; tukar `refresh_token` di **POST /auth/refresh** lalu Authorize ulang.
+
+Menambah endpoint baru? Dokumentasikan juga di `documentation.yaml` — `SwaggerTest` gagal bila ada
+endpoint di daftar `GET /` yang belum tercantum.
 Setiap request tercatat di terminal, mis. `200 OK: GET /artikel?page=1&size=10 (605 ms)`
 (header `Authorization` dan body tidak dicatat).
 
@@ -120,6 +135,7 @@ Cleartext (HTTP) ke `10.0.2.2`/`localhost` sudah diizinkan khusus flavor `dev` l
 | Method | Path | Auth | Respons |
 |---|---|---|---|
 | GET | `/` | – | Info API & daftar endpoint |
+| GET | `/swagger` | – | Swagger UI (OpenAPI di `/swagger/documentation.yaml`) |
 | GET | `/health` | – | `{"status":"UP","database":"UP"}`; 503 `DOWN` bila MySQL tidak terjangkau |
 | POST | `/auth/login` | – | `{access_token, refresh_token, token_type, expires_in}`; 401 `KREDENSIAL_SALAH`; 422 per field |
 | POST | `/auth/refresh` | – | Token baru; refresh token sekali pakai (rotasi); 401 `REFRESH_TIDAK_VALID` |
@@ -164,8 +180,9 @@ src/main/kotlin/id/my/jvm/katalogkursus/api/
 ├── model/                // DTO request/response, ErrorDto, ApiException
 ├── plugins/              // Serialization, Monitoring (log), StatusPages, Security (JWT), Latensi
 └── routes/               // InfoRoutes, AuthRoutes, ArtikelRoutes, KursusRoutes
+src/main/resources/openapi/documentation.yaml   // spesifikasi OpenAPI untuk Swagger UI
 src/main/resources/db/migration/   // V1_23122026_0509__buat_tabel.sql, V2_23122026_0510__isi_data_awal.sql (Flyway)
-src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest, PersistensiTest (testApplication + MySQL Testcontainers)
+src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest, PersistensiTest, SwaggerTest (testApplication + MySQL Testcontainers)
 compose.yaml              // MySQL (+ API) untuk laptop
 deploy/deploy.sh          // deploy MySQL + API di server dev (dipanggil job Deploy)
 ```

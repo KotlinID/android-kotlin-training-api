@@ -76,7 +76,7 @@ class KursusTest {
 
     @Test
     fun `info, health dan endpoint tak dikenal`() = ujiApi { client ->
-        assertEquals(8, client.get("/").body<InfoApi>().endpoint.size)
+        assertEquals(9, client.get("/").body<InfoApi>().endpoint.size)
         assertEquals("UP", client.get("/health").body<Health>().status)
 
         val tidakAda = client.get("/tidak-ada")

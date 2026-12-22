@@ -4,6 +4,7 @@ import id.my.jvm.katalogkursus.api.data.Db
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.plugins.swagger.swaggerUI
 import io.ktor.server.routing.get
 import kotlinx.serialization.Serializable
 
@@ -41,6 +42,9 @@ fun Route.infoRoutes(db: Db) {
             ),
         )
     }
+    // Swagger UI untuk mencoba semua endpoint dari browser: http://localhost:8080/swagger
+    swaggerUI(path = "swagger", swaggerFile = "openapi/documentation.yaml")
+
     // Dipakai HEALTHCHECK Docker & job deploy: DOWN (503) bila MySQL tidak bisa dijangkau.
     get("/health") {
         if (db.sehat()) call.respond(Health(status = "UP", database = "UP"))
@@ -57,4 +61,5 @@ internal val ENDPOINT = listOf(
     "GET  /artikel/{id}",
     "GET  /kursus",
     "POST /kursus/{id}/pendaftaran",
+    "GET  /swagger (Swagger UI)",
 )

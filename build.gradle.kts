@@ -26,6 +26,8 @@ dependencies {
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.serialization.kotlinx.json)
+    // Swagger UI di /swagger dari src/main/resources/openapi/documentation.yaml (padanan springdoc di Spring).
+    implementation(libs.ktor.server.swagger)
     implementation(libs.logback.classic)
 
     // Database: MySQL lewat Exposed (DSL SQL type-safe), pool HikariCP, skema & data awal oleh Flyway.

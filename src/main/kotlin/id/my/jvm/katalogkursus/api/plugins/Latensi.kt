@@ -19,7 +19,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Menunda setiap request API sebanyak [latensiMs] agar perilaku jaringan terasa (skeleton, tombol loading).
- * `GET /` dan `/health` tidak ditunda. `delay` tidak memblokir thread, jadi request lain tetap dilayani.
+ * `GET /`, `/health`, dan Swagger UI (`/swagger/...`) tidak ditunda. `delay` tidak memblokir thread, jadi request lain tetap dilayani.
  */
 fun Application.configureLatensi(latensiMs: Long) {
     if (latensiMs <= 0) return
@@ -27,7 +27,7 @@ fun Application.configureLatensi(latensiMs: Long) {
         createApplicationPlugin("Latensi") {
             onCall { call ->
                 val path = call.request.path()
-                if (path != "/" && path != "/health") delay(latensiMs)
+                if (path != "/" && path != "/health" && !path.startsWith("/swagger")) delay(latensiMs)
             }
         },
     )
