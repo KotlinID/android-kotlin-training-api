@@ -74,7 +74,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Hanya stage runtime yang dibuat per arsitektur; Gradle jalan native di $BUILDPLATFORM (lihat Dockerfile).
+      # Kompilasi di runner dengan cache Gradle (bukan di dalam Docker, yang tanpa cache sering kena
+      # 429 Too Many Requests dari Maven Central). Image dibangun dari hasilnya: stage "prebuilt".
+      - name: Setup JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: installDist
+        run: ./gradlew installDist -x test
+
       - name: Setup QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -91,6 +104,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          target: prebuilt
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
