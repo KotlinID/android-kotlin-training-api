@@ -1,0 +1,74 @@
+### Katalog Kursus API — jalankan dari IntelliJ IDEA / Android Studio (HTTP Client).
+### Server: ./gradlew run  →  http://localhost:8080
+
+@host = http://localhost:8080
+
+### Info API (cek server hidup)
+GET {{host}}/
+
+### Login — akun latihan
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"email": "peserta@contoh.id", "password": "rahasia123"}
+
+> {%
+    client.global.set("access", response.body.access_token);
+    client.global.set("refresh", response.body.refresh_token);
+%}
+
+### Login — password salah (401)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"email": "peserta@contoh.id", "password": "salahsalah"}
+
+### Login — email belum terdaftar (422 per field)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"email": "baru@contoh.id", "password": "rahasia123"}
+
+### Profil (Bearer)
+GET {{host}}/profil
+Authorization: Bearer {{access}}
+
+### Artikel halaman 1
+GET {{host}}/artikel?page=1&size=10
+Authorization: Bearer {{access}}
+
+### Cari artikel
+GET {{host}}/artikel?q=compose
+Authorization: Bearer {{access}}
+
+### Simulasi server error (500)
+GET {{host}}/artikel?q=error500
+Authorization: Bearer {{access}}
+
+### Detail artikel
+GET {{host}}/artikel/7
+Authorization: Bearer {{access}}
+
+### Katalog kursus (publik)
+GET {{host}}/kursus
+
+### Daftar kursus (201, ulangi → 409)
+POST {{host}}/kursus/2/pendaftaran
+Content-Type: application/json
+
+{"nama": "Peserta", "email": "peserta@contoh.id", "level": "Menengah"}
+
+### Refresh token (rotasi: refresh token lama tidak berlaku lagi)
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{"refresh_token": "{{refresh}}"}
+
+> {%
+    client.global.set("access", response.body.access_token);
+    client.global.set("refresh", response.body.refresh_token);
+%}
+
+### Logout (204) — setelah ini access & refresh token ditolak
+POST {{host}}/auth/logout
+Authorization: Bearer {{access}}
