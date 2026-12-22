@@ -1,0 +1,36 @@
+version: 2
+
+# Cek pembaruan setiap hari pukul 05.00 WIB.
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 10
+    groups:
+      ktor:
+        patterns: ["io.ktor:*"]
+      kotlin:
+        patterns: ["org.jetbrains.kotlin*"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    commit-message:
+      prefix: "chore(ci)"
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    commit-message:
+      prefix: "chore(docker)"
