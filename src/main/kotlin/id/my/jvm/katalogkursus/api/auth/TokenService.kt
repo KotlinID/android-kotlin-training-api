@@ -4,15 +4,26 @@ import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
 import id.my.jvm.katalogkursus.api.AppConfig
+import id.my.jvm.katalogkursus.api.data.Db
 import id.my.jvm.katalogkursus.api.data.Pengguna
+import id.my.jvm.katalogkursus.api.data.RefreshTokenTable
+import id.my.jvm.katalogkursus.api.data.TokenDicabutTable
+import id.my.jvm.katalogkursus.api.data.keDb
+import id.my.jvm.katalogkursus.api.data.keInstant
 import id.my.jvm.katalogkursus.api.model.TokenResponse
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Created by IntelliJ IDEA.
@@ -29,29 +40,26 @@ import java.util.concurrent.ConcurrentHashMap
  * Menerbitkan dan mencabut token.
  *
  * - Access token: JWT HS256 berumur pendek, diverifikasi tanpa database (stateless).
- * - Refresh token: string acak sekali pakai yang disimpan di server (rotasi, slide 50–55).
- * - Logout: jti access token masuk daftar cabut dan refresh token sesi dihapus.
+ * - Refresh token: string acak sekali pakai (rotasi, slide 50–55). Di tabel `refresh_token` hanya
+ *   disimpan hash SHA-256-nya, jadi isi tabel yang bocor tidak bisa dipakai sebagai token.
+ * - Logout: jti access token masuk tabel `token_dicabut` dan refresh token sesi dihapus.
  *
- * Penyimpanan di memori: semua sesi hilang saat server dimatikan. Cukup untuk latihan.
+ * Semua tersimpan di MySQL, jadi sesi tetap berlaku walau server di-restart atau di-deploy ulang.
  */
 class TokenService(
     private val config: AppConfig,
+    private val db: Db,
     private val jam: Clock = Clock.systemUTC(),
 ) {
     private val algoritma = Algorithm.HMAC256(config.jwtSecret)
     private val acak = SecureRandom()
-
-    private data class Sesi(val penggunaId: Int, val sid: String, val kedaluwarsa: Instant)
-
-    private val refreshTokens = ConcurrentHashMap<String, Sesi>()
-    private val jtiDicabut = ConcurrentHashMap<String, Instant>()
 
     val verifier: JWTVerifier = (JWT.require(algoritma)
         .withIssuer(config.jwtIssuer)
         .withAudience(config.jwtAudience) as JWTVerifier.BaseVerification)
         .build(jam)
 
-    fun terbitkan(pengguna: Pengguna, sid: String = UUID.randomUUID().toString()): TokenResponse {
+    suspend fun terbitkan(pengguna: Pengguna, sid: String = UUID.randomUUID().toString()): TokenResponse {
         val sekarang = jam.instant()
         val access = JWT.create()
             .withIssuer(config.jwtIssuer)
@@ -65,39 +73,56 @@ class TokenService(
             .withExpiresAt(sekarang.plusSeconds(config.accessTtlDetik))
             .sign(algoritma)
         val refresh = tokenAcak()
-        refreshTokens[refresh] = Sesi(pengguna.id, sid, sekarang.plus(UMUR_REFRESH))
-        bersihkan(sekarang)
+        db.query {
+            RefreshTokenTable.insert {
+                it[tokenHash] = sha256(refresh)
+                it[penggunaId] = pengguna.id
+                it[this.sid] = sid
+                it[kedaluwarsa] = sekarang.plus(UMUR_REFRESH).keDb()
+            }
+            // Buang catatan yang sudah tidak berguna agar tabel tidak terus membesar.
+            RefreshTokenTable.deleteWhere { kedaluwarsa less sekarang.keDb() }
+            TokenDicabutTable.deleteWhere { kedaluwarsa less sekarang.keDb() }
+        }
         return TokenResponse(accessToken = access, refreshToken = refresh, expiresIn = config.accessTtlDetik)
     }
 
     /**
-     * Menukar refresh token dengan pasangan token baru. Token lama langsung dihapus (sekali pakai),
-     * jadi refresh token yang dicuri lalu dipakai ulang akan ditolak.
+     * Menukar refresh token dengan pasangan token baru. Baris token lama langsung dihapus (sekali pakai);
+     * hanya request yang berhasil menghapusnya yang boleh lanjut, jadi token yang dipakai dua kali
+     * bersamaan pun hanya diterima sekali.
      * @return id pengguna & sid, atau null bila tidak valid.
      */
-    fun pakaiRefresh(refreshToken: String): Pair<Int, String>? {
-        val sesi = refreshTokens.remove(refreshToken) ?: return null
-        if (sesi.kedaluwarsa.isBefore(jam.instant())) return null
-        return sesi.penggunaId to sesi.sid
+    suspend fun pakaiRefresh(refreshToken: String): Pair<Int, String>? = db.query {
+        val hash = sha256(refreshToken)
+        val baris = RefreshTokenTable.selectAll().where { RefreshTokenTable.tokenHash eq hash }.singleOrNull()
+            ?: return@query null
+        val terhapus = RefreshTokenTable.deleteWhere { tokenHash eq hash }
+        if (terhapus == 0 || baris[RefreshTokenTable.kedaluwarsa].keInstant().isBefore(jam.instant())) null
+        else baris[RefreshTokenTable.penggunaId] to baris[RefreshTokenTable.sid]
     }
 
-    fun cabut(jti: String, kedaluwarsa: Instant, sid: String) {
-        jtiDicabut[jti] = kedaluwarsa
-        refreshTokens.entries.removeIf { it.value.sid == sid }
+    suspend fun cabut(jti: String, kedaluwarsa: Instant, sid: String) {
+        db.query {
+            TokenDicabutTable.insertIgnore {
+                it[this.jti] = jti
+                it[this.kedaluwarsa] = kedaluwarsa.keDb()
+            }
+            RefreshTokenTable.deleteWhere { this.sid eq sid }
+        }
     }
 
-    fun dicabut(jti: String?): Boolean = jti != null && jtiDicabut.containsKey(jti)
-
-    /** Membuang catatan yang sudah tidak berguna agar memori tidak terus bertambah. */
-    private fun bersihkan(sekarang: Instant) {
-        refreshTokens.entries.removeIf { it.value.kedaluwarsa.isBefore(sekarang) }
-        jtiDicabut.entries.removeIf { it.value.isBefore(sekarang) }
+    suspend fun dicabut(jti: String?): Boolean = jti != null && db.query {
+        !TokenDicabutTable.selectAll().where { TokenDicabutTable.jti eq jti }.empty()
     }
 
     private fun tokenAcak(): String {
         val bytes = ByteArray(32).also(acak::nextBytes)
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
+
+    private fun sha256(teks: String): String =
+        MessageDigest.getInstance("SHA-256").digest(teks.toByteArray()).toHexString()
 
     companion object {
         const val CLAIM_SID = "sid"

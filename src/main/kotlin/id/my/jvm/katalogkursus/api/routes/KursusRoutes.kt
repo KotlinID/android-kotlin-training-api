@@ -1,6 +1,6 @@
 package id.my.jvm.katalogkursus.api.routes
 
-import id.my.jvm.katalogkursus.api.data.DataKursus
+import id.my.jvm.katalogkursus.api.data.KursusRepository
 import id.my.jvm.katalogkursus.api.model.ApiException
 import id.my.jvm.katalogkursus.api.model.ApiResponse
 import id.my.jvm.katalogkursus.api.model.PendaftaranRequest
@@ -24,25 +24,25 @@ import io.ktor.server.routing.route
  */
 
 /** Katalog kursus publik (tanpa login), sama seperti Sesi 2. */
-fun Route.kursusRoutes() {
+fun Route.kursusRoutes(kursusRepository: KursusRepository) {
     route("/kursus") {
         get {
-            call.respond(ApiResponse(data = DataKursus.semua))
+            call.respond(ApiResponse(data = kursusRepository.semua()))
         }
 
         post("/{id}/pendaftaran") {
             val id = call.parameters["id"]?.toIntOrNull()
-            if (id == null || DataKursus.cari(id) == null) {
+            if (id == null || !kursusRepository.ada(id)) {
                 throw ApiException(404, "TIDAK_DITEMUKAN", "Kursus tidak ditemukan")
             }
             val req = call.receive<PendaftaranRequest>()
             val fields = buildMap {
                 if (req.nama.isBlank()) put("nama", "Nama wajib diisi")
                 if (!EMAIL.matches(req.email.trim())) put("email", "Format email tidak valid")
-                if (req.level !in DataKursus.LEVEL) put("level", "Pilih Pemula, Menengah, atau Mahir")
+                if (req.level !in KursusRepository.LEVEL) put("level", "Pilih Pemula, Menengah, atau Mahir")
             }
             if (fields.isNotEmpty()) throw ApiException(422, "VALIDASI", "Validasi gagal", fields)
-            if (!DataKursus.daftar(id, req.email)) {
+            if (!kursusRepository.daftar(id, req)) {
                 throw ApiException(409, "SUDAH_TERDAFTAR", "Email sudah terdaftar di kursus ini")
             }
             call.respond(HttpStatusCode.Created)

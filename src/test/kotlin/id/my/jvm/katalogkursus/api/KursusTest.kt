@@ -31,7 +31,7 @@ import kotlin.test.assertEquals
 
 class KursusTest {
 
-    /** Data pendaftaran disimpan di memori bersama; email unik agar test tidak saling memengaruhi. */
+    /** Email unik agar test tidak bergantung pada urutan (tabel pendaftaran dikosongkan per test). */
     private fun emailUnik() = "uji-${UUID.randomUUID()}@contoh.id"
 
     private suspend fun HttpClient.daftar(id: Int, req: PendaftaranRequest) = post("/kursus/$id/pendaftaran") {

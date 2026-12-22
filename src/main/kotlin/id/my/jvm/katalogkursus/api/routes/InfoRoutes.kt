@@ -1,6 +1,7 @@
 package id.my.jvm.katalogkursus.api.routes
 
-import id.my.jvm.katalogkursus.api.AppConfig
+import id.my.jvm.katalogkursus.api.data.Db
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -26,10 +27,10 @@ data class InfoApi(
 )
 
 @Serializable
-data class Health(val status: String)
+data class Health(val status: String, val database: String)
 
 /** `GET /` membantu peserta memastikan emulator sudah bisa menjangkau server. */
-fun Route.infoRoutes(config: AppConfig) {
+fun Route.infoRoutes(db: Db) {
     get("/") {
         call.respond(
             InfoApi(
@@ -40,8 +41,10 @@ fun Route.infoRoutes(config: AppConfig) {
             ),
         )
     }
+    // Dipakai HEALTHCHECK Docker & job deploy: DOWN (503) bila MySQL tidak bisa dijangkau.
     get("/health") {
-        call.respond(Health(status = "UP"))
+        if (db.sehat()) call.respond(Health(status = "UP", database = "UP"))
+        else call.respond(HttpStatusCode.ServiceUnavailable, Health(status = "DOWN", database = "DOWN"))
     }
 }
 

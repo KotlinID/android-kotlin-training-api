@@ -27,6 +27,10 @@ data class AppConfig(
     val latensiMs: Long = 600,
     /** Lama respons untuk simulasi `q=timeout`; harus lebih lama dari readTimeout OkHttp (20 detik). */
     val timeoutDetik: Long = 25,
+    /** MySQL. Bawaan cocok dengan `docker compose up -d mysql` (lihat compose.yaml). */
+    val dbUrl: String = "jdbc:mysql://localhost:3306/katalog_kursus",
+    val dbUser: String = "katalog",
+    val dbPassword: String = "katalog",
 ) {
     companion object {
         fun dariEnv(env: Map<String, String> = System.getenv()): AppConfig {
@@ -37,6 +41,9 @@ data class AppConfig(
                 accessTtlDetik = env["ACCESS_TTL_DETIK"]?.toLongOrNull() ?: bawaan.accessTtlDetik,
                 latensiMs = env["LATENSI_MS"]?.toLongOrNull() ?: bawaan.latensiMs,
                 timeoutDetik = env["TIMEOUT_DETIK"]?.toLongOrNull() ?: bawaan.timeoutDetik,
+                dbUrl = env["DB_URL"]?.takeIf { it.isNotBlank() } ?: bawaan.dbUrl,
+                dbUser = env["DB_USER"]?.takeIf { it.isNotBlank() } ?: bawaan.dbUser,
+                dbPassword = env["DB_PASSWORD"] ?: bawaan.dbPassword,
             )
         }
     }

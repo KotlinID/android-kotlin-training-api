@@ -1,7 +1,7 @@
 package id.my.jvm.katalogkursus.api.routes
 
 import id.my.jvm.katalogkursus.api.AppConfig
-import id.my.jvm.katalogkursus.api.data.DataArtikel
+import id.my.jvm.katalogkursus.api.data.ArtikelRepository
 import id.my.jvm.katalogkursus.api.model.ApiException
 import id.my.jvm.katalogkursus.api.model.ApiResponse
 import id.my.jvm.katalogkursus.api.model.ArtikelDto
@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
  * - `q=error500` → HTTP 500
  * - `q=timeout`  → respons ditahan lebih lama dari readTimeout OkHttp
  */
-fun Route.artikelRoutes(config: AppConfig) {
+fun Route.artikelRoutes(config: AppConfig, artikelRepository: ArtikelRepository) {
     authenticate(AUTH_JWT) {
         route("/artikel") {
             get {
@@ -48,15 +48,14 @@ fun Route.artikelRoutes(config: AppConfig) {
                 val page = call.request.queryParameters["page"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
                 val size = call.request.queryParameters["size"]?.toIntOrNull()?.coerceIn(1, UKURAN_MAKS) ?: UKURAN_BAWAAN
 
-                val hasil = DataArtikel.cari(q)
-                val totalPages = maxOf(1, (hasil.size + size - 1) / size)
-                val data = hasil.drop((page - 1) * size).take(size)
-                call.respond(ApiResponse(data = data, meta = Meta(page = page, totalPages = totalPages, total = hasil.size)))
+                val hasil = artikelRepository.cari(q, page, size)
+                val totalPages = maxOf(1, (hasil.total + size - 1) / size)
+                call.respond(ApiResponse(data = hasil.data, meta = Meta(page = page, totalPages = totalPages, total = hasil.total)))
             }
 
             get("/{id}") {
                 val id = call.parameters["id"]?.toIntOrNull()
-                val artikel = DataArtikel.semua.firstOrNull { it.id == id }
+                val artikel = id?.let { artikelRepository.cariId(it) }
                     ?: throw ApiException(404, "TIDAK_DITEMUKAN", "Artikel tidak ditemukan")
                 call.respond(ApiResponse(data = artikel))
             }

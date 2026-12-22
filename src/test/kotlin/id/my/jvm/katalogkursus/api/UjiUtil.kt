@@ -1,6 +1,6 @@
 package id.my.jvm.katalogkursus.api
 
-import id.my.jvm.katalogkursus.api.auth.TokenService
+import id.my.jvm.katalogkursus.api.data.Db
 import id.my.jvm.katalogkursus.api.model.LoginRequest
 import id.my.jvm.katalogkursus.api.model.TokenResponse
 import id.my.jvm.katalogkursus.api.plugins.ApiJson
@@ -19,6 +19,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
+import org.testcontainers.mysql.MySQLContainer
 
 /**
  * Created by IntelliJ IDEA.
@@ -44,10 +46,40 @@ class JamUji(var sekarang: Instant = Instant.parse("2026-12-23T00:00:00Z")) : Cl
 /** Konfigurasi uji: tanpa latensi dan simulasi timeout yang singkat. */
 val CONFIG_UJI = AppConfig(latensiMs = 0, timeoutDetik = 1, accessTtlDetik = 120)
 
-fun ujiApi(jam: JamUji = JamUji(), blok: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = testApplication {
-    application { module(CONFIG_UJI, TokenService(CONFIG_UJI, jam)) }
-    val client = createClient { install(ContentNegotiation) { json(ApiJson) } }
-    blok(client)
+/**
+ * MySQL sungguhan (versi yang sama dengan produksi) di container Docker lewat Testcontainers.
+ * Satu container untuk semua test; skema & data awal dibuat Flyway, sama seperti saat server start.
+ */
+object DbUji {
+    private val mysql = MySQLContainer("mysql:26.10").apply { start() }
+
+    val db: Db = Db.hubungkan(CONFIG_UJI.copy(dbUrl = mysql.jdbcUrl, dbUser = mysql.username, dbPassword = mysql.password))
+
+    /** Data awal (pengguna, artikel, kursus) dibiarkan; data yang ditulis test dihapus. */
+    fun kosongkan() = runBlocking {
+        db.query {
+            exec("DELETE FROM pendaftaran")
+            exec("DELETE FROM refresh_token")
+            exec("DELETE FROM token_dicabut")
+        }
+    }
+}
+
+/**
+ * @param kosongkan false untuk mensimulasikan server yang di-restart: data dari [ujiApi] sebelumnya tetap ada.
+ */
+fun ujiApi(
+    jam: JamUji = JamUji(),
+    kosongkan: Boolean = true,
+    blok: suspend ApplicationTestBuilder.(HttpClient) -> Unit,
+) {
+    // Di luar testApplication: start container & migrasi pertama bisa > 1 menit (batas waktu runTest).
+    if (kosongkan) DbUji.kosongkan() else DbUji.db
+    testApplication {
+        application { module(CONFIG_UJI, DbUji.db, jam) }
+        val client = createClient { install(ContentNegotiation) { json(ApiJson) } }
+        blok(client)
+    }
 }
 
 suspend fun HttpClient.login(
