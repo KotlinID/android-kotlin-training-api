@@ -40,8 +40,11 @@ docker compose exec mysql mysql -ukatalog -pkatalog katalog_kursus -e "SELECT * 
 ```
 
 Skema & data awal ada di [`src/main/resources/db/migration`](src/main/resources/db/migration)
-(`V1__skema.sql`, `V2__data_awal.sql`). Untuk mengubah skema, tambahkan file baru `V3__....sql` —
-jangan ubah file yang sudah pernah dijalankan. `docker compose down -v` menghapus data; saat server
+(`V1_23122026_0509__buat_tabel.sql`, `V2_23122026_0510__isi_data_awal.sql`). Format nama:
+**`V<urutan>_<DDMMYYYY>_<HHMM>__<deskripsi>.sql`** — Flyway membaca `<urutan>_<DDMMYYYY>_<HHMM>` sebagai versi
+(mis. `3.05012027.0930`), jadi urutan menentukan, tanggal & jam mencatat kapan migrasi dibuat. Untuk mengubah
+skema, tambahkan file baru, mis. `V3_05012027_0930__tambah_kolom_foto.sql` — jangan ubah file yang sudah pernah
+dijalankan. `docker compose down -v` menghapus data; saat server
 start lagi, Flyway mengisi ulang data awal.
 
 Cek dari browser atau terminal: `curl http://localhost:8080/` menampilkan info API dan daftar endpoint.
@@ -161,7 +164,7 @@ src/main/kotlin/id/my/jvm/katalogkursus/api/
 ├── model/                // DTO request/response, ErrorDto, ApiException
 ├── plugins/              // Serialization, Monitoring (log), StatusPages, Security (JWT), Latensi
 └── routes/               // InfoRoutes, AuthRoutes, ArtikelRoutes, KursusRoutes
-src/main/resources/db/migration/   // V1__skema.sql, V2__data_awal.sql (Flyway)
+src/main/resources/db/migration/   // V1_23122026_0509__buat_tabel.sql, V2_23122026_0510__isi_data_awal.sql (Flyway)
 src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest, PersistensiTest (testApplication + MySQL Testcontainers)
 compose.yaml              // MySQL (+ API) untuk laptop
 deploy/deploy.sh          // deploy MySQL + API di server dev (dipanggil job Deploy)

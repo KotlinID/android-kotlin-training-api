@@ -1,5 +1,6 @@
 -- Skema Katalog Kursus API. Dijalankan otomatis oleh Flyway saat server start.
--- Jangan mengubah file migrasi yang sudah dijalankan; buat file baru V3__..., V4__... untuk perubahan.
+-- Format nama: V<urutan>_<DDMMYYYY>_<HHMM>__<deskripsi>.sql, mis. V3_05012027_0930__tambah_kolom_foto.sql.
+-- Jangan mengubah file migrasi yang sudah dijalankan; perubahan selalu lewat file baru.
 
 CREATE TABLE pengguna (
     id            INT          NOT NULL AUTO_INCREMENT,

@@ -15,7 +15,7 @@ import org.jetbrains.exposed.v1.javatime.datetime
  */
 
 /*
- * Pemetaan tabel untuk Exposed. Skema sebenarnya dibuat oleh Flyway (db/migration/V1__skema.sql),
+ * Pemetaan tabel untuk Exposed. Skema sebenarnya dibuat oleh Flyway (db/migration/V1_23122026_0509__buat_tabel.sql),
  * jadi definisi di sini harus mengikuti file SQL tersebut.
  */
 
