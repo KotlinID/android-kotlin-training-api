@@ -15,7 +15,7 @@ refresh token, dan log di sisi server.
 | Database | **MySQL 26.10** lewat Exposed 1.6 (DSL SQL), HikariCP, migrasi Flyway; test memakai Testcontainers |
 | JDK | 25 |
 | Penyimpanan | Pengguna, artikel, kursus, pendaftaran, refresh token & token yang dicabut — tetap ada setelah restart/deploy |
-| Akun latihan | `peserta@contoh.id` / `rahasia123` |
+| Akun latihan | `peserta@contoh.id` / `rahasia123` — plus `kenny`, `mawan`, `arafit`, `agil`, `hendi` `@yopmail.com` / `0nePiece2026!` |
 
 ## Menjalankan
 
@@ -40,7 +40,8 @@ docker compose exec mysql mysql -ukatalog -pkatalog katalog_kursus -e "SELECT * 
 ```
 
 Skema & data awal ada di [`src/main/resources/db/migration`](src/main/resources/db/migration)
-(`V1_23122026_0509__buat_tabel.sql`, `V2_23122026_0510__isi_data_awal.sql`). Format nama:
+(`V1_23122026_0509__buat_tabel.sql`, `V2_23122026_0510__isi_data_awal.sql`,
+`V3_23122026_0620__tambah_akun_latihan.sql`). Format nama:
 **`V<urutan>_<DDMMYYYY>_<HHMM>__<deskripsi>.sql`** — Flyway membaca `<urutan>_<DDMMYYYY>_<HHMM>` sebagai versi
 (mis. `3.05012027.0930`), jadi urutan menentukan, tanggal & jam mencatat kapan migrasi dibuat. Untuk mengubah
 skema, tambahkan file baru, mis. `V3_05012027_0930__tambah_kolom_foto.sql` — jangan ubah file yang sudah pernah
@@ -181,7 +182,7 @@ src/main/kotlin/id/my/jvm/katalogkursus/api/
 ├── plugins/              // Serialization, Monitoring (log), StatusPages, Security (JWT), Latensi
 └── routes/               // InfoRoutes, AuthRoutes, ArtikelRoutes, KursusRoutes
 src/main/resources/openapi/documentation.yaml   // spesifikasi OpenAPI untuk Swagger UI
-src/main/resources/db/migration/   // V1_23122026_0509__buat_tabel.sql, V2_23122026_0510__isi_data_awal.sql (Flyway)
+src/main/resources/db/migration/   // V1_23122026_0509__buat_tabel.sql, V2_…__isi_data_awal.sql, V3_…__tambah_akun_latihan.sql (Flyway)
 src/test/kotlin/...       // AuthTest, ArtikelTest, KursusTest, PersistensiTest, SwaggerTest (testApplication + MySQL Testcontainers)
 compose.yaml              // MySQL (+ API) untuk laptop
 deploy/deploy.sh          // deploy MySQL + API di server dev (dipanggil job Deploy)

@@ -49,6 +49,18 @@ class AuthTest {
     }
 
     @Test
+    fun `lima akun latihan yopmail bisa login dan profilnya sesuai`() = ujiApi { client ->
+        val akun = listOf("Kenny", "Mawan", "Arafit", "Agil", "Hendi")
+        akun.forEachIndexed { i, nama ->
+            val email = "${nama.lowercase()}@yopmail.com"
+            val token = client.login(email = email, password = "0nePiece2026!").body<TokenResponse>()
+            assertEquals((i + 2).toString(), JWT.decode(token.accessToken).subject)
+            val profil = client.get("/profil") { bearerAuth(token.accessToken) }.body<ProfilDto>()
+            assertEquals(Triple(i + 2, nama, email), Triple(profil.id, profil.nama, profil.email))
+        }
+    }
+
+    @Test
     fun `field kosong menghasilkan 422 per field`() = ujiApi { client ->
         val respons = client.login(email = " ", password = "")
         assertEquals(HttpStatusCode.UnprocessableEntity, respons.status)

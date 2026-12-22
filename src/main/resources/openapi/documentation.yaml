@@ -76,6 +76,9 @@ paths:
               benar:
                 summary: Akun latihan
                 value: { email: peserta@contoh.id, password: rahasia123 }
+              kenny:
+                summary: Akun latihan kenny (juga mawan, arafit, agil, hendi @yopmail.com)
+                value: { email: kenny@yopmail.com, password: 0nePiece2026! }
               passwordSalah:
                 summary: 401 password salah
                 value: { email: peserta@contoh.id, password: salahsalah }
