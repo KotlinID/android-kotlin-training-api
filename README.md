@@ -31,9 +31,27 @@ Setiap request tercatat di terminal, mis. `200 OK: GET /artikel?page=1&size=10 (
 
 ### Server dev (sudah jalan)
 
-Tanpa menjalankan apa pun di laptop, peserta bisa memakai server dev:
-`http://149.41.201.203:8082/` (mis. `curl http://149.41.201.203:8082/health`).
-Server ini di-deploy otomatis oleh workflow CI/CD setiap ada push ke `main`.
+Tanpa menjalankan apa pun di laptop, peserta bisa memakai server dev **https://training.jvm.my.id/**
+(mis. `curl https://training.jvm.my.id/health`). Server ini di-deploy otomatis oleh workflow CI/CD setiap ada
+push ke `main`.
+
+```
+Android / browser --HTTPS--> Cloudflare (proxied, zona jvm.my.id) --> nginx --> container katalog-kursus-api :8082
+```
+
+- DNS: A record `training.jvm.my.id` → server dev, Proxied (awan oranye).
+- nginx: [`nginx/training.jvm.my.id.conf`](nginx/training.jvm.my.id.conf) — listen :80 & :443 (Cloudflare Origin
+  Certificate `*.jvm.my.id`), hanya menerima request yang datang lewat Cloudflare, IP asli dari
+  `CF-Connecting-IP`, rate limit 20 request/detik per IP. Pasang (butuh sudo):
+
+  ```bash
+  sudo cp nginx/training.jvm.my.id.conf /etc/nginx/sites-available/
+  sudo ln -s /etc/nginx/sites-available/training.jvm.my.id.conf /etc/nginx/sites-enabled/
+  sudo nginx -t && sudo systemctl reload nginx
+  ```
+
+Karena lewat HTTPS, aplikasi tidak butuh izin cleartext:
+`./gradlew installDevDebug -Pkatalog.mockApi=false -Pkatalog.baseUrl=https://training.jvm.my.id/`.
 
 Atau dengan Docker:
 
