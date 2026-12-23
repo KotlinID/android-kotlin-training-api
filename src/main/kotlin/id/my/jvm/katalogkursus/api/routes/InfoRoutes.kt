@@ -61,5 +61,6 @@ internal val ENDPOINT = listOf(
     "GET  /artikel/{id}",
     "GET  /kursus",
     "POST /kursus/{id}/pendaftaran",
+    "GET  /kursus/{id}/pendaftaran?page=&size=",
     "GET  /swagger (Swagger UI)",
 )

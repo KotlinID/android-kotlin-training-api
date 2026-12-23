@@ -2,6 +2,7 @@ package id.my.jvm.katalogkursus.api.data
 
 import id.my.jvm.katalogkursus.api.model.KursusDto
 import id.my.jvm.katalogkursus.api.model.PendaftaranRequest
+import id.my.jvm.katalogkursus.api.model.PesertaDto
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
@@ -19,6 +20,8 @@ import java.time.Clock
  * Date: 23/12/26
  * Time: 05.09
  */
+
+data class HalamanPeserta(val data: List<PesertaDto>, val total: Int)
 
 class KursusRepository(private val db: Db, private val jam: Clock = Clock.systemUTC()) {
     suspend fun semua(): List<KursusDto> = db.query {
@@ -42,6 +45,30 @@ class KursusRepository(private val db: Db, private val jam: Clock = Clock.system
             it[level] = req.level
             it[dibuatPada] = jam.instant().keDb()
         }.insertedCount > 0
+    }
+
+    /**
+     * Peserta satu kursus, terbaru lebih dulu. Setara:
+     * `SELECT ... FROM pendaftaran WHERE kursus_id = ? ORDER BY dibuat_pada DESC, id DESC LIMIT ? OFFSET ?`
+     * (memakai indeks UNIQUE (kursus_id, email)).
+     */
+    suspend fun peserta(kursusId: Int, page: Int, size: Int): HalamanPeserta = db.query {
+        fun dasar() = PendaftaranTable.selectAll().where { PendaftaranTable.kursusId eq kursusId }
+        val total = dasar().count().toInt()
+        val data = dasar()
+            .orderBy(PendaftaranTable.dibuatPada to SortOrder.DESC, PendaftaranTable.id to SortOrder.DESC)
+            .limit(size)
+            .offset((page - 1).toLong() * size)
+            .map {
+                PesertaDto(
+                    id = it[PendaftaranTable.id],
+                    nama = it[PendaftaranTable.nama],
+                    email = it[PendaftaranTable.email],
+                    level = it[PendaftaranTable.level],
+                    terdaftarPada = it[PendaftaranTable.dibuatPada].keInstant().toString(),
+                )
+            }
+        HalamanPeserta(data, total)
     }
 
     private fun ResultRow.keDto() = KursusDto(

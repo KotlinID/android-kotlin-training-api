@@ -58,6 +58,10 @@ Content-Type: application/json
 
 {"nama": "Peserta", "email": "peserta@contoh.id", "level": "Menengah"}
 
+### Daftar peserta kursus (butuh login, terbaru lebih dulu)
+GET {{host}}/kursus/2/pendaftaran?page=1&size=10
+Authorization: Bearer {{access}}
+
 ### Refresh token (rotasi: refresh token lama tidak berlaku lagi)
 POST {{host}}/auth/refresh
 Content-Type: application/json

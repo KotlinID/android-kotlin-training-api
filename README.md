@@ -33,7 +33,7 @@ Port 3306 sudah dipakai MySQL lain di laptop? `MYSQL_PORT=3307 docker compose up
 `DB_URL=jdbc:mysql://localhost:3307/katalog_kursus ./gradlew run`. Semuanya sekaligus dalam Docker:
 `docker compose up -d --build` (API di `http://localhost:8080`).
 
-Isi database bisa dilihat langsung, mis. pendaftaran yang baru dikirim dari aplikasi:
+Isi database bisa dilihat langsung, mis. pendaftaran yang baru dikirim dari aplikasi (lewat API: `GET /kursus/{id}/pendaftaran` dengan Bearer token):
 
 ```bash
 docker compose exec mysql mysql -ukatalog -pkatalog katalog_kursus -e "SELECT * FROM pendaftaran"
@@ -146,6 +146,7 @@ Cleartext (HTTP) ke `10.0.2.2`/`localhost` sudah diizinkan khusus flavor `dev` l
 | GET | `/artikel/{id}` | Bearer | `{success, data}`; 404 |
 | GET | `/kursus` | – | `{success, data}`; 10 kursus |
 | POST | `/kursus/{id}/pendaftaran` | – | 201; 404 kursus tidak ada; 409 `SUDAH_TERDAFTAR`; 422 per field |
+| GET | `/kursus/{id}/pendaftaran?page=&size=` | Bearer | `{success, data: [{id, nama, email, level, terdaftar_pada}], meta}`; terbaru lebih dulu, `size` 1–50; 404 |
 
 Semua error memakai format yang sama, dibaca aplikasi sebagai `ErrorDto`:
 
