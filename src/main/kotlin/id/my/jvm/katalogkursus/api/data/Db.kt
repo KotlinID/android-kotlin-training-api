@@ -54,6 +54,9 @@ class Db private constructor(private val dataSource: HikariDataSource) {
                 initializationFailTimeout = 60_000
                 addDataSourceProperty("characterEncoding", "UTF-8")
                 addDataSourceProperty("connectionTimeZone", "UTC")
+                // Tanpa ini Connector/J menggeser DATETIME sebesar zona waktu JVM saat menulis (mis. WIB −7 jam),
+                // sedangkan saat membaca tidak: nilai UTC dari keDb() harus tersimpan apa adanya.
+                addDataSourceProperty("preserveInstants", "false")
             }
             val dataSource = HikariDataSource(hikari)
             Flyway.configure()
