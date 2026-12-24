@@ -85,7 +85,7 @@ jobs:
 
       # Hasil installDist dari job Build & Test; image dibangun dari situ (Dockerfile stage "prebuilt").
       - name: Download installDist
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: install-dist
           path: build/install/
