@@ -5,7 +5,6 @@ import id.my.jvm.katalogkursus.api.auth.TokenService
 import id.my.jvm.katalogkursus.api.data.PenggunaRepository
 import id.my.jvm.katalogkursus.api.model.ApiException
 import id.my.jvm.katalogkursus.api.model.LoginRequest
-import id.my.jvm.katalogkursus.api.model.ProfilDto
 import id.my.jvm.katalogkursus.api.model.RefreshRequest
 import id.my.jvm.katalogkursus.api.plugins.AUTH_JWT
 import io.ktor.http.HttpStatusCode
@@ -15,7 +14,6 @@ import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
-import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 
@@ -67,15 +65,6 @@ fun Route.authRoutes(tokenService: TokenService, penggunaRepository: PenggunaRep
                 )
                 call.respond(HttpStatusCode.NoContent)
             }
-        }
-    }
-
-    authenticate(AUTH_JWT) {
-        get("/profil") {
-            val id = call.principal<JWTPrincipal>()!!.payload.subject.toInt()
-            val pengguna = penggunaRepository.cariId(id)
-                ?: throw ApiException(404, "TIDAK_DITEMUKAN", "Pengguna tidak ditemukan")
-            call.respond(ProfilDto(id = pengguna.id, nama = pengguna.nama, email = pengguna.email))
         }
     }
 }

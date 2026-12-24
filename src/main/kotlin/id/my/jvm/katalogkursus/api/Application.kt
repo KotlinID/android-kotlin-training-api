@@ -3,6 +3,7 @@ package id.my.jvm.katalogkursus.api
 import id.my.jvm.katalogkursus.api.auth.TokenService
 import id.my.jvm.katalogkursus.api.data.ArtikelRepository
 import id.my.jvm.katalogkursus.api.data.Db
+import id.my.jvm.katalogkursus.api.data.FotoProfilRepository
 import id.my.jvm.katalogkursus.api.data.KursusRepository
 import id.my.jvm.katalogkursus.api.data.PenggunaRepository
 import id.my.jvm.katalogkursus.api.plugins.configureLatensi
@@ -14,6 +15,7 @@ import id.my.jvm.katalogkursus.api.routes.artikelRoutes
 import id.my.jvm.katalogkursus.api.routes.authRoutes
 import id.my.jvm.katalogkursus.api.routes.infoRoutes
 import id.my.jvm.katalogkursus.api.routes.kursusRoutes
+import id.my.jvm.katalogkursus.api.routes.profilRoutes
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.engine.embeddedServer
@@ -54,6 +56,7 @@ fun Application.module(
     routing {
         infoRoutes(database)
         authRoutes(tokenService, penggunaRepository)
+        profilRoutes(penggunaRepository, FotoProfilRepository(database, jam))
         artikelRoutes(config, ArtikelRepository(database))
         kursusRoutes(KursusRepository(database, jam))
     }

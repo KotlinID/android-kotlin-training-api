@@ -141,7 +141,9 @@ Cleartext (HTTP) ke `10.0.2.2`/`localhost` sudah diizinkan khusus flavor `dev` l
 | POST | `/auth/login` | – | `{access_token, refresh_token, token_type, expires_in}`; 401 `KREDENSIAL_SALAH`; 422 per field |
 | POST | `/auth/refresh` | – | Token baru; refresh token sekali pakai (rotasi); 401 `REFRESH_TIDAK_VALID` |
 | POST | `/auth/logout` | Bearer | 204; access token & refresh token sesi dicabut |
-| GET | `/profil` | Bearer | `{id, nama, email}` |
+| GET | `/profil` | Bearer | `{id, nama, email, avatar_url}`; `avatar_url` null bila belum ada foto |
+| POST | `/profil/foto` | Bearer | multipart part `foto` (JPEG/PNG/WebP, maks 2 MB) → profil dengan `avatar_url` baru; 413 `FOTO_TERLALU_BESAR`; 415 `TIPE_TIDAK_DIDUKUNG`; 422 |
+| GET | `/profil/foto` | Bearer | isi gambar (`image/*`); 404 bila belum ada |
 | GET | `/artikel?page=&size=&q=` | Bearer | `{success, data, meta: {page, total_pages, total}}`; 48 artikel, `size` 1–50 |
 | GET | `/artikel/{id}` | Bearer | `{success, data}`; 404 |
 | GET | `/kursus` | – | `{success, data}`; 10 kursus |

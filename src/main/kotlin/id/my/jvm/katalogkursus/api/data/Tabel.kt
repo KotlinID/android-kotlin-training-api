@@ -76,3 +76,11 @@ object TokenDicabutTable : Table("token_dicabut") {
     val kedaluwarsa = datetime("kedaluwarsa")
     override val primaryKey = PrimaryKey(jti)
 }
+
+object FotoProfilTable : Table("foto_profil") {
+    val penggunaId = integer("pengguna_id")
+    val konten = blob("konten")
+    val tipe = varchar("tipe", 50)
+    val diperbaruiPada = datetime("diperbarui_pada")
+    override val primaryKey = PrimaryKey(penggunaId)
+}

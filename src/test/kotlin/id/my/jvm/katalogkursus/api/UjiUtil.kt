@@ -61,6 +61,7 @@ object DbUji {
             exec("DELETE FROM pendaftaran")
             exec("DELETE FROM refresh_token")
             exec("DELETE FROM token_dicabut")
+            exec("DELETE FROM foto_profil")
         }
     }
 }

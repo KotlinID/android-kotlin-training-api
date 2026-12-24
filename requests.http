@@ -33,6 +33,22 @@ Content-Type: application/json
 GET {{host}}/profil
 Authorization: Bearer {{access}}
 
+### Unggah foto profil (multipart, maks 2 MB; ganti path file sesuai lokasi gambar)
+POST {{host}}/profil/foto
+Authorization: Bearer {{access}}
+Content-Type: multipart/form-data; boundary=batas
+
+--batas
+Content-Disposition: form-data; name="foto"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+< ./foto.jpg
+--batas--
+
+### Foto profil (gambar)
+GET {{host}}/profil/foto
+Authorization: Bearer {{access}}
+
 ### Artikel halaman 1
 GET {{host}}/artikel?page=1&size=10
 Authorization: Bearer {{access}}

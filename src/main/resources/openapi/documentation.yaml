@@ -144,6 +144,57 @@ paths:
               schema: { $ref: "#/components/schemas/ProfilDto" }
         "401": { $ref: "#/components/responses/TokenTidakValid" }
 
+  /profil/foto:
+    post:
+      tags: [Auth]
+      summary: Unggah foto profil (menimpa foto lama)
+      description: |
+        Multipart dengan part `foto`. Format JPEG, PNG, atau WebP (dicek dari isi file), maksimal 2 MB.
+        Aplikasi Android mengompres foto (maks. 1080 px, JPEG 80%) sebelum mengunggah.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto: { type: string, format: binary }
+      responses:
+        "200":
+          description: Profil dengan `avatar_url` baru
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfilDto" }
+        "401": { $ref: "#/components/responses/TokenTidakValid" }
+        "413":
+          description: Foto lebih dari 2 MB
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+              example: { code: FOTO_TERLALU_BESAR, message: Ukuran foto maksimal 2 MB, fields: {} }
+        "415":
+          description: Bukan JPEG/PNG/WebP
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
+              example: { code: TIPE_TIDAK_DIDUKUNG, message: Foto harus berformat JPEG, PNG, atau WebP, fields: {} }
+        "422": { $ref: "#/components/responses/Validasi" }
+    get:
+      tags: [Auth]
+      summary: Foto profil pengguna yang login
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Isi gambar
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/TokenTidakValid" }
+        "404": { $ref: "#/components/responses/TidakDitemukan" }
+
   /artikel:
     get:
       tags: [Artikel]
@@ -352,7 +403,11 @@ components:
         id: { type: integer, example: 1 }
         nama: { type: string, example: Peserta Training }
         email: { type: string, example: peserta@contoh.id }
-        avatar_url: { type: string, nullable: true }
+        avatar_url:
+          type: string
+          nullable: true
+          description: Relatif terhadap base URL; null bila belum ada foto
+          example: profil/foto?v=1798416000000
     Envelope:
       type: object
       properties:
@@ -368,7 +423,11 @@ components:
       type: object
       properties:
         nama: { type: string, example: Ani Rahmawati }
-        avatar_url: { type: string, nullable: true }
+        avatar_url:
+          type: string
+          nullable: true
+          description: Relatif terhadap base URL; null bila belum ada foto
+          example: profil/foto?v=1798416000000
     ArtikelDto:
       type: object
       properties:

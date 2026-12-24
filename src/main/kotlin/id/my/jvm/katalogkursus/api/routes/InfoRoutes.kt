@@ -57,6 +57,8 @@ internal val ENDPOINT = listOf(
     "POST /auth/refresh",
     "POST /auth/logout",
     "GET  /profil",
+    "POST /profil/foto",
+    "GET  /profil/foto",
     "GET  /artikel?page=&size=&q=",
     "GET  /artikel/{id}",
     "GET  /kursus",
