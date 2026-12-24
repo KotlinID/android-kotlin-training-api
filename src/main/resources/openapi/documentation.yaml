@@ -195,6 +195,41 @@ paths:
         "401": { $ref: "#/components/responses/TokenTidakValid" }
         "404": { $ref: "#/components/responses/TidakDitemukan" }
 
+  /perangkat:
+    post:
+      tags: [Perangkat]
+      summary: Daftarkan token FCM perangkat (upsert)
+      description: |
+        Dipanggil aplikasi setelah login dan saat `onNewToken`. Token yang sama dipindahkan
+        ke pengguna yang sedang login. Server hanya menyimpan token (latihan Sesi 5).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PerangkatRequest" }
+      responses:
+        "204": { description: Token tersimpan }
+        "401": { $ref: "#/components/responses/TokenTidakValid" }
+        "422": { $ref: "#/components/responses/Validasi" }
+    delete:
+      tags: [Perangkat]
+      summary: Hapus token FCM (saat logout); idempoten
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "204": { description: Token dihapus (atau memang tidak ada) }
+        "401": { $ref: "#/components/responses/TokenTidakValid" }
+        "422": { $ref: "#/components/responses/Validasi" }
+
   /artikel:
     get:
       tags: [Artikel]
@@ -459,6 +494,13 @@ components:
         nama: { type: string, example: Hendi }
         email: { type: string, format: email, example: peserta@contoh.id }
         level: { type: string, enum: [Pemula, Menengah, Mahir], example: Menengah }
+    PerangkatRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 255, description: Registration token dari FirebaseMessaging }
+        platform: { type: string, enum: [android], default: android }
+        model: { type: string, example: Pixel 9 }
     PesertaDto:
       type: object
       properties:

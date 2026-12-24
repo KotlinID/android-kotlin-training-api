@@ -62,6 +62,7 @@ object DbUji {
             exec("DELETE FROM refresh_token")
             exec("DELETE FROM token_dicabut")
             exec("DELETE FROM foto_profil")
+            exec("DELETE FROM perangkat")
         }
     }
 }

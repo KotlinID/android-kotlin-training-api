@@ -59,6 +59,8 @@ internal val ENDPOINT = listOf(
     "GET  /profil",
     "POST /profil/foto",
     "GET  /profil/foto",
+    "POST /perangkat",
+    "DELETE /perangkat",
     "GET  /artikel?page=&size=&q=",
     "GET  /artikel/{id}",
     "GET  /kursus",

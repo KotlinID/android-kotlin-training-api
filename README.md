@@ -144,6 +144,8 @@ Cleartext (HTTP) ke `10.0.2.2`/`localhost` sudah diizinkan khusus flavor `dev` l
 | GET | `/profil` | Bearer | `{id, nama, email, avatar_url}`; `avatar_url` null bila belum ada foto |
 | POST | `/profil/foto` | Bearer | multipart part `foto` (JPEG/PNG/WebP, maks 2 MB) → profil dengan `avatar_url` baru; 413 `FOTO_TERLALU_BESAR`; 415 `TIPE_TIDAK_DIDUKUNG`; 422 |
 | GET | `/profil/foto` | Bearer | isi gambar (`image/*`); 404 bila belum ada |
+| POST | `/perangkat` | Bearer | body `{token, platform, model}` → 204; upsert token FCM; 422 |
+| DELETE | `/perangkat` | Bearer | body `{token}` → 204 (idempoten, hanya token milik sendiri) |
 | GET | `/artikel?page=&size=&q=` | Bearer | `{success, data, meta: {page, total_pages, total}}`; 48 artikel, `size` 1–50 |
 | GET | `/artikel/{id}` | Bearer | `{success, data}`; 404 |
 | GET | `/kursus` | – | `{success, data}`; 10 kursus |

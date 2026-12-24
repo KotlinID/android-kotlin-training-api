@@ -49,6 +49,20 @@ Content-Type: image/jpeg
 GET {{host}}/profil/foto
 Authorization: Bearer {{access}}
 
+### Daftarkan token FCM perangkat
+POST {{host}}/perangkat
+Authorization: Bearer {{access}}
+Content-Type: application/json
+
+{"token": "token-fcm-dari-logcat", "platform": "android", "model": "Pixel 9"}
+
+### Hapus token FCM (logout)
+DELETE {{host}}/perangkat
+Authorization: Bearer {{access}}
+Content-Type: application/json
+
+{"token": "token-fcm-dari-logcat"}
+
 ### Artikel halaman 1
 GET {{host}}/artikel?page=1&size=10
 Authorization: Bearer {{access}}

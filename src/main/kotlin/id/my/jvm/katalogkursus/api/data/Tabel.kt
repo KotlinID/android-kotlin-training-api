@@ -84,3 +84,12 @@ object FotoProfilTable : Table("foto_profil") {
     val diperbaruiPada = datetime("diperbarui_pada")
     override val primaryKey = PrimaryKey(penggunaId)
 }
+
+object PerangkatTable : Table("perangkat") {
+    val token = varchar("token", 255)
+    val penggunaId = integer("pengguna_id")
+    val platform = varchar("platform", 20)
+    val model = varchar("model", 100)
+    val diperbaruiPada = datetime("diperbarui_pada")
+    override val primaryKey = PrimaryKey(token)
+}
